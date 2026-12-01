@@ -1,4 +1,5 @@
 ﻿using ExcelTableConverter.Model;
+using System.Globalization;
 
 namespace ExcelTableConverter.Worker.Validator
 {
@@ -35,12 +36,26 @@ namespace ExcelTableConverter.Worker.Validator
 
         protected override IEnumerable<bool> OnWork(SourceEnum value)
         {
-            foreach (var expression in value.Values.Values)
+            var members = _merge[value.Table];
+            foreach (var (name, expression) in value.Values)
             {
-                expression.Validate(value.Table, _merge[value.Table], value);
+                expression.Validate(value.Table, members, value);
+                var number = expression.Evaluate(token => Resolve(value.Table, members, token, value), value.Table, value);
+                SheetAnnotation.ValidateEnumValue(value.Type, number, value);
             }
 
             yield return true;
+        }
+
+        private static int Resolve(string enumName, Dictionary<string, EnumExpression> members, string token, IExcelFileTrackable tracker)
+        {
+            if (members.TryGetValue(token, out var expression))
+                return expression.Evaluate(inner => Resolve(enumName, members, inner, tracker), enumName, tracker);
+
+            if (token.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+                return int.Parse(token.AsSpan(2), NumberStyles.HexNumber);
+
+            return int.Parse(token, CultureInfo.InvariantCulture);
         }
 
         protected override void OnWorked(SourceEnum input, bool output, int percent)

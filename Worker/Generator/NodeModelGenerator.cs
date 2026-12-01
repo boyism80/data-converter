@@ -37,6 +37,8 @@ namespace ExcelTableConverter.Worker.Generator
             } as object).ToList();
         }
 
+        protected override string FormatEnumType(string type) => type;
+
         protected override object Const(ConstData constData) => new
         {
             Name = constData.Name,

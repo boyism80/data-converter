@@ -8,9 +8,7 @@ namespace ExcelTableConverter
     {
         private const string DSL_FILE_KEY = "dsl.json";
 
-        public List<string> ConstFiles { get; } = new();
-        public List<string> EnumFiles { get; } = new();
-        public List<string> DataFiles { get; } = new();
+        public List<string> UpdatedPaths { get; } = new();
         public List<string> ProcessFiles { get; private set; }
         public List<string> UpdatedFiles { get; private set; }
         public List<string> ErrorFiles { get; private set; }
@@ -45,13 +43,7 @@ namespace ExcelTableConverter
                 if (fullRun == false && cached.Source.CRC.TryGetValue(fileName, out var oldCrc) && oldCrc == crc)
                     continue;
 
-                if (fileName.StartsWith(config.ConstFilePrefix))
-                    changes.ConstFiles.Add(path);
-                else if (fileName.StartsWith(config.EnumFilePrefix))
-                    changes.EnumFiles.Add(path);
-                else
-                    changes.DataFiles.Add(path);
-
+                changes.UpdatedPaths.Add(path);
                 changes.Loaded.Source.CRC.Add(fileName, crc);
             }
 

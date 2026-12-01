@@ -1,4 +1,6 @@
-﻿using ExcelTableConverter.Model;
+﻿using ExcelTableConverter.Configuration;
+using ExcelTableConverter.Model;
+using System.Text.RegularExpressions;
 
 namespace ExcelTableConverter.Worker.Validator
 {
@@ -12,6 +14,8 @@ namespace ExcelTableConverter.Worker.Validator
 
     public class RelationTypeValidator : ParallelWorker<RelationTypeValidationData, bool>
     {
+        private static readonly Regex _geometry = new(@"^(point|size|range|area)(<(?<e>.+)>)?$", RegexOptions.Compiled);
+
         public RelationTypeValidator(Context ctx) : base(ctx)
         {
         }
@@ -46,7 +50,12 @@ namespace ExcelTableConverter.Worker.Validator
 
             while (queue.TryDequeue(out var rvd))
             {
-                if (ColumnType.Parse(rvd.Type).Relation != null)
+                var columnType = ColumnType.Parse(rvd.Type);
+                if (columnType.Relation != null)
+                {
+                    yield return rvd;
+                }
+                else if (Context.Completed.Enum.ContainsKey(columnType.Naked))
                 {
                     yield return rvd;
                 }
@@ -78,14 +87,36 @@ namespace ExcelTableConverter.Worker.Validator
                         Scope = rvd.Scope,
                     });
                 }
-                else
-                { }
+                else if (_geometry.Match(columnType.Naked) is { Success: true } geometry)
+                {
+                    var element = geometry.Groups["e"].Success ? geometry.Groups["e"].Value : "uint";
+                    queue.Enqueue(new RelationTypeValidationData
+                    {
+                        Tracker = rvd.Tracker,
+                        Name = rvd.Name,
+                        Type = element,
+                        Scope = rvd.Scope,
+                    });
+                }
             }
         }
 
         protected override IEnumerable<bool> OnWork(RelationTypeValidationData value)
         {
             var columnType = ColumnType.Parse(value.Type);
+            if (Context.Completed.Enum.TryGetValue(columnType.Naked, out var enumData))
+            {
+                if (AppConfiguration.ContainsScope(enumData.Scope, value.Scope) == false)
+                {
+                    throw new LogicException(
+                        $"{value.Name}의 스코프({Context.Configuration.FormatScope(value.Scope)})가 열거형 {columnType.Naked}의 스코프({Context.Configuration.FormatScope(enumData.Scope)})에 포함되지 않습니다.",
+                        value.Tracker);
+                }
+
+                yield return true;
+                yield break;
+            }
+
             var tableName = columnType.RelationTable ?? throw new LogicException("알 수 없는 에러", value.Tracker);
             var columnName = columnType.RelationColumn;
 
@@ -111,7 +142,9 @@ namespace ExcelTableConverter.Worker.Validator
 
         protected override void OnWorked(RelationTypeValidationData input, bool output, int percent)
         {
-            Logger.Write($"참조 타입을 검사했습니다. - {ColumnType.Parse(input.Type).Relation}");
+            var columnType = ColumnType.Parse(input.Type);
+            var label = columnType.Relation ?? columnType.Naked;
+            Logger.Write($"참조 타입을 검사했습니다. - {label}");
         }
 
         protected override IReadOnlyList<bool> OnFinish(IReadOnlyList<bool> output)

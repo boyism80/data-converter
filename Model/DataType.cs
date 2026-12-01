@@ -473,13 +473,13 @@ namespace ExcelTableConverter.Model
     {
         protected override DataValue From(Context ctx, object raw, IExcelFileTrackable tracker)
         {
-            if (ctx.Completed.Enum.TryGetValue(Naked, out var members) == false)
+            if (ctx.Completed.Enum.TryGetValue(Naked, out var data) == false)
                 throw new LogicException($"{Naked}는 정의된 열거형 타입이 아닙니다.", tracker);
 
             var expression = EnumExpression.Parse($"{raw}", false, tracker);
             foreach (var name in expression.Names)
             {
-                if (members.ContainsKey(name) == false)
+                if (data.Values.ContainsKey(name) == false)
                     throw new LogicException($"{name}는 {Naked}에 존재하지 않는 열거형 데이터입니다.", tracker);
             }
 

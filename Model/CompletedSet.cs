@@ -214,21 +214,44 @@ namespace ExcelTableConverter.Model
         }
     }
 
-    public class EnumMap : Dictionary<string, Dictionary<string, EnumExpression>>
+    public class EnumMap : Dictionary<string, EnumData>
     {
-        public static EnumMap Build(SourceEnumMap source, string dslTypeEnumName, JObject dsl)
+        public static EnumMap Build(SourceEnumMap source, string dslTypeEnumName, JObject dsl, uint dslScope)
         {
             var result = new EnumMap();
             foreach (var table in source.Values.SelectMany(x => x).GroupBy(x => x.Table))
-                result.Add(table.Key, table.SelectMany(x => x.Values).ToDictionary(x => x.Key, x => x.Value));
+            {
+                var scopes = table.Select(x => x.Scope).Distinct().ToList();
+                var types = table.Select(x => x.Type).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (scopes.Count > 1)
+                    throw new LogicException($"{table.Key} 열거형의 @scope가 파일마다 다릅니다.");
+
+                if (types.Count > 1)
+                    throw new LogicException($"{table.Key} 열거형의 @type이 파일마다 다릅니다.");
+
+                result.Add(table.Key, new EnumData
+                {
+                    Name = table.Key,
+                    Scope = scopes[0],
+                    Type = types[0],
+                    Values = table.SelectMany(x => x.Values).ToDictionary(x => x.Key, x => x.Value),
+                });
+            }
 
             if (string.IsNullOrEmpty(dslTypeEnumName) == false && dsl != null)
             {
                 var dslFunctionTypes = new Dictionary<string, EnumExpression>();
-                result.Add(dslTypeEnumName, dslFunctionTypes);
                 var i = 0;
                 foreach (var dslItem in dsl)
                     dslFunctionTypes.Add(dslItem.Key, EnumExpression.Parse($"{i++}"));
+
+                result.Add(dslTypeEnumName, new EnumData
+                {
+                    Name = dslTypeEnumName,
+                    Scope = dslScope,
+                    Type = "int",
+                    Values = dslFunctionTypes,
+                });
             }
 
             return result;
@@ -238,7 +261,7 @@ namespace ExcelTableConverter.Model
         public int Number(string enumType, string name)
         {
             var s = name;
-            if (TryGetValue(enumType, out var members) && members.TryGetValue(name, out var expression))
+            if (TryGetValue(enumType, out var data) && data.Values.TryGetValue(name, out var expression))
             {
                 if (expression.Items.Count != 1 || expression.Items[0].Token == null)
                     throw new LogicException($"{enumType}.{name}은 숫자로 정의된 열거형이 아닙니다.");
@@ -289,7 +312,8 @@ namespace ExcelTableConverter.Model
 
         public void Build(SourceSet source, AppConfiguration configuration, JObject dsl)
         {
-            Enum = EnumMap.Build(source.Enum, configuration.DslTypeEnumName, dsl);
+            var dslScope = configuration.DefinedScopes.Aggregate(0u, (acc, x) => acc | x.Flag);
+            Enum = EnumMap.Build(source.Enum, configuration.DslTypeEnumName, dsl, dslScope);
             Schema = SchemaMap.Build(source.Data, configuration);
             Data = DataMap.Build(new DataTypeCaster(_context).Run());
             Const = ConstMap.Build(source.Const, _context.Cast);

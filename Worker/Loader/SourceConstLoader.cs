@@ -14,7 +14,7 @@ namespace ExcelTableConverter.Worker.Loader
             foreach (XSSFRow row in sheet.Source)
             {
                 var line = ReadLine(row);
-                if (line.Count == 0)
+                if (line.Count == 0 || SheetAnnotation.IsAnnotationRow(line))
                     continue;
 
                 var name = line[0].StringCellValue.Trim();

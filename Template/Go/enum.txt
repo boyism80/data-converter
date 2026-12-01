@@ -1,5 +1,5 @@
 {{~ for item in enums ~}}
-type {{ item.name }} uint32
+type {{ item.name }} {{ item.type }}
 
 const (
 {{~ for prop in item.props ~}}

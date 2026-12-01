@@ -20,6 +20,7 @@ namespace ExcelTableConverter.Model
     {
         public ISheet Source { get; private set; }
         public Workbook Parent { get; private set; }
+        public SheetAnnotation Annotation { get; set; }
         public string Name => SheetName.Split('.').First();
         public string FileName => Parent.FileName;
         public string SheetName => Source.SheetName;

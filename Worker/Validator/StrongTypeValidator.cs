@@ -75,7 +75,7 @@ namespace ExcelTableConverter.Worker.Validator
             }
             else if (Context.Completed.Enum.TryGetValue(value.Type, out var enums))
             {
-                var diff = enums.Keys.Except(value.Values.Select(x => $"{x}")).ToList();
+                var diff = enums.Values.Keys.Except(value.Values.Select(x => $"{x}")).ToList();
                 if (diff.Count > 0)
                     throw new LogicException($"강연결 타입 {value.Name}에 누락된 데이터가 있습니다. ({string.Join(", ", diff)})", value.Tracker);
 

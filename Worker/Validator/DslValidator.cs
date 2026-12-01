@@ -1,4 +1,5 @@
-﻿using ExcelTableConverter.Model;
+﻿using ExcelTableConverter.Configuration;
+using ExcelTableConverter.Model;
 using Newtonsoft.Json.Linq;
 
 namespace ExcelTableConverter.Worker.Validator
@@ -35,12 +36,14 @@ namespace ExcelTableConverter.Worker.Validator
             var header = dsl.Key;
             var parameters = dsl.Value.Cast<JObject>().ToList();
             var format = GetDSLFormat(dsl);
+            var allScopes = Context.Configuration.DefinedScopes.Aggregate(0u, (acc, x) => acc | x.Flag);
             for (int i = 0; i < parameters.Count; i++)
             {
                 var param = dsl.Value[i] as JObject;
                 var name = param["name"].Value<string>();
                 var type = param["type"].Value<string>();
-                var rel = ColumnType.Parse(type).Relation;
+                var columnType = ColumnType.Parse(type);
+                var rel = columnType.Relation;
                 if (rel != null)
                 {
                     if (Context.Completed.Schema.ContainsKey(rel) == false)
@@ -48,6 +51,14 @@ namespace ExcelTableConverter.Worker.Validator
 
                     if (Context.Completed.Schema.KeyTableNames.Contains(rel) == false)
                         throw new LogicException($"'{format}'에 정의된 {i + 1}번째 인자 '{name}'의 타입 '{rel}'은 키가 정의되지 않는 테이블입니다.");
+                }
+                else if (Context.Completed.Enum.TryGetValue(columnType.Naked, out var enumData))
+                {
+                    if (AppConfiguration.ContainsScope(enumData.Scope, allScopes) == false)
+                    {
+                        throw new LogicException(
+                            $"'{format}'에 정의된 {i + 1}번째 인자 '{name}'의 열거형 '{columnType.Naked}' 스코프({Context.Configuration.FormatScope(enumData.Scope)})가 DSL이 생성되는 전체 스코프({Context.Configuration.FormatScope(allScopes)})를 포함하지 않습니다.");
+                    }
                 }
             }
 

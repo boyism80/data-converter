@@ -1,6 +1,6 @@
 {{~ for item in enums ~}}
     [JsonConverter(typeof(StringEnumConverter))]
-    public enum {{ item.identifier }}
+    public enum {{ item.identifier }} : {{ item.type }}
     {
 {{~ for prop in item.props ~}}
         [EnumMember(Value = "{{ prop.name }}")]

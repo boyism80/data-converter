@@ -55,6 +55,8 @@ namespace ExcelTableConverter.Worker.Generator
             }).ToList();
         }
 
+        protected override string FormatEnumType(string type) => _types.Build(type);
+
         protected override object Const(ConstData constData)
         {
             var type = _types.Build(constData.Type);

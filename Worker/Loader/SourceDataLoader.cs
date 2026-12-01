@@ -2,14 +2,11 @@
 using NPOI.SS.UserModel;
 using NPOI.XSSF.UserModel;
 using System.Collections;
-using System.Text.RegularExpressions;
 
 namespace ExcelTableConverter.Worker.Loader
 {
     public class SourceDataLoader : ParallelSheetLoader<SourceSheetData>
     {
-        private static List<string> KEYWORDS = new List<string> { "based", "json" };
-
         public SourceDataLoader(Context ctx, IReadOnlyList<Sheet> sheets) : base(ctx, sheets)
         {
         }
@@ -26,11 +23,8 @@ namespace ExcelTableConverter.Worker.Loader
 
                 var sheetRow = enumerator.Current as XSSFRow;
                 var line = ReadLine(sheetRow);
-                if (line.Count == 1)
-                {
-                    if (GetKeyword(line.Values.First(), out _) != null)
-                        continue;
-                }
+                if (SheetAnnotation.IsAnnotationRow(line))
+                    continue;
 
                 if (line.Count > 0)
                 {
@@ -43,53 +37,9 @@ namespace ExcelTableConverter.Worker.Loader
             }
         }
 
-        private string GetKeyword(ICell cell, out string keyword)
-        {
-            keyword = null;
-            if (cell.CellType != CellType.String)
-                return null;
-
-            var value = cell.StringCellValue;
-            foreach (var k in KEYWORDS)
-            {
-                var regex = new Regex($"{k}\\s*:\\s*(?<keyword>[a-zA-Z_][a-zA-Z0-9_]*)");
-                var match = regex.Match(value);
-                if (match.Success)
-                {
-                    keyword = k;
-                    return match.Groups["keyword"].Value;
-                }
-            }
-
-            return null;
-        }
-
-        private string ReadKeyword(Sheet sheet, string keyword)
-        {
-            var e = sheet.Source.GetEnumerator();
-            while (e.MoveNext())
-            {
-                var sheetRow = e.Current as XSSFRow;
-                var line = ReadLine(sheetRow);
-                if (line.Count != 1)
-                    return null;
-
-                if (line.TryGetValue(0, out var cell) == false)
-                    return null;
-
-                var result = GetKeyword(cell, out var k);
-                if (result != null && keyword == k)
-                    return result;
-            }
-
-            return null;
-        }
-
         protected override IEnumerable<SourceSheetData> OnWork(Sheet sheet)
         {
-            var based = ReadKeyword(sheet, "based");
-            var json = ReadKeyword(sheet, "json");
-
+            var annotation = sheet.Annotation ?? throw new LogicException($"{sheet.FullName}에 어노테이션이 없습니다.", sheet);
             var enumerator = sheet.Source.GetRowEnumerator();
             var names = ReadLineUntilValid(enumerator, out _);
             var types = ReadLineUntilValid(enumerator, out _);
@@ -130,8 +80,8 @@ namespace ExcelTableConverter.Worker.Loader
             {
                 Parent = sheet,
                 Columns = new SourceColumns(columns.Values),
-                Based = based,
-                Json = json ?? sheet.Name,
+                Based = annotation.Based,
+                Json = annotation.Json ?? sheet.Name,
             };
         }
 

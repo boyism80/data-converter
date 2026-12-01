@@ -12,11 +12,12 @@ namespace ExcelTableConverter.Worker.Loader
 
         protected override IEnumerable<SourceEnum> OnWork(Sheet sheet)
         {
+            var annotation = sheet.Annotation ?? throw new LogicException($"{sheet.FullName}에 어노테이션이 없습니다.", sheet);
             var values = new Dictionary<string, EnumExpression>();
             foreach (XSSFRow row in sheet.Source)
             {
                 var line = ReadLine(row);
-                if (line.Count == 0)
+                if (line.Count == 0 || SheetAnnotation.IsAnnotationRow(line))
                     continue;
 
                 var name = line[0].StringCellValue.Trim();
@@ -41,6 +42,8 @@ namespace ExcelTableConverter.Worker.Loader
             {
                 Table = sheet.Name,
                 Values = values,
+                Scope = annotation.Scope,
+                Type = annotation.Type,
                 Parent = sheet
             };
         }

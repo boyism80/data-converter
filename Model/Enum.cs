@@ -8,6 +8,8 @@ namespace ExcelTableConverter.Model
 
         public string Table { get; set; }
         public Dictionary<string, EnumExpression> Values { get; set; }
+        public uint Scope { get; set; }
+        public string Type { get; set; }
         public string FileName
         {
             get => Parent?.FileName ?? _fileName;
@@ -19,5 +21,13 @@ namespace ExcelTableConverter.Model
             set => _sheetName = value;
         }
         [JsonIgnore] public Sheet Parent { get; set; }
+    }
+
+    public class EnumData
+    {
+        public string Name { get; set; }
+        public uint Scope { get; set; }
+        public string Type { get; set; }
+        public Dictionary<string, EnumExpression> Values { get; set; }
     }
 }

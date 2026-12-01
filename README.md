@@ -32,8 +32,6 @@ ExcelTableConverter --dir=<path-to-excel-files>
 - `--namespace=<value>` or `--ns=<value>`: Namespace (dot separated, default: unnamed)
 - `--const-namespace=<value>`: Const namespace (dot separated, default: const_value)
 - `--enum-namespace=<value>`: Enum namespace (dot separated, default: enum_value)
-- `--const-prefix=<value>`: Const file prefix (default: const)
-- `--enum-prefix=<value>`: Enum file prefix (default: enum)
 - `--json-path=<value>`: JSON file path (default: json)
 - `--diff-path=<value>`: Diff file path (default: diff)
 - `--parent-format=<value>`: Parent table format (default: {0}_attribute)
@@ -65,37 +63,63 @@ ExcelTableConverter --dir="../data" --lang="c++" --dsl="dsl.json" \
   --additional-headers="my.header.h|another.header.h"
 ```
 
-## Rules of File name
-If the prefix is 'const', it is treated as a constant table; if it is 'enum', it is treated as an enum table; otherwise, it is treated as a normal data file.
-## File Organization & Naming Rules
+## Sheet Annotations
 
-### File Categories
-The converter categorizes Excel files based on filename prefixes:
+Every sheet must declare its kind with `@` annotations in leading single-cell header rows (before the body). Multiple annotations may share one cell, separated by commas.
 
-- **Constant Files**: `const_*.xlsx` - Contains constant definitions
-- **Enum Files**: `enum_*.xlsx` - Contains enumeration definitions  
-- **Data Files**: `*.xlsx` (no prefix) - Contains game data tables
+| kind | Required | Allowed | Forbidden | Body |
+|------|----------|---------|-----------|------|
+| `data` | `@kind` | `@based`, `@json` | sheet `@scope`, `@type` | column name / type / scope rows, then data |
+| `enum` | `@kind`, `@scope`, `@type` | — | `@based`, `@json` | member name \| value |
+| `const` | `@kind` | — | `@based`, `@json`, sheet `@scope`, `@type` | name \| scope \| type \| value |
 
-### Important Note on File Names
-**File names are not significant for data generation.** The actual data structure is determined by **sheet names** within the Excel files. You can organize files however you prefer - the converter will merge data from multiple files based on sheet names during processing.
+```text
+@kind: enum
+@scope: server|client
+@type: uint8
+MALE      0
+FEMALE    1
+```
 
-## Rules of Data Files
-For example:
-- `items_weapons.xlsx` with sheet "Item"
-- `items_armor.xlsx` with sheet "Item" 
-- `items_consumables.xlsx` with sheet "Item"
+```text
+@kind: data
+@based: object
+@json: item
+id       name
+uint32   string
+server|client server|client
+```
 
-All three will be merged into a single "Item" data structure.
+```text
+@kind: const
+ANNOUNCE    server    TimeSpan    00:01:00
+```
+
+- `@kind` is required. Legacy `based:` / `json:` without `@` are rejected.
+- Enum `@type` must be an integer type (`uint8`, `int`, …). Member values are checked against that range.
+- Enum `@scope` controls which model partitions receive the enum. Const/data keep per-row or per-column scope.
+- A column or const whose type is an enum must have a scope contained in that enum's `@scope`. DSL parameters that use an enum require the enum to cover every configured scope, because DSL types are emitted into every partition.
+- File names are not used to classify sheets. The same workbook may mix data, enum and const sheets. Sheets with the same name still merge across files.
 
 ## Excel Sheet Structure
 
 ### Basic Data Sheet Layout
-![screenshot](image/1.png)
-If the schema to be defined inherits another table, you must define 'based' and 'json' in the first and second lines. 'based' is the name of the parent table and 'json' is the name of the json file to be stored. If you do not inherit, skip this.
+
+| Row | A | B | C | ... |
+|-----|---|---|---|-----|
+| 1 | `@kind: data` | | | |
+| 2 | `@based: ParentTableName` (optional) | | | |
+| 3 | `@json: output_filename` (optional) | | | |
+| 4 | field1 | field2 | field3 | ... |
+| 5 | int | string | float | ... |
+| 6 | server | server\|client | client | ... |
+| 7+ | data | data | data | ... |
+
+If there is no inheritance, omit `@based` / `@json` and put the field-name row right after `@kind: data`.
 
 ### Schema
-Three values are required for each column to define the default schema: the first is the name of the field, the second is the type, and the third is the scope for which the field will be used.
-The second field, Type, supports the following formats:
+Three values are required for each column: field name, type, and scope.
+Supported types:
 - byte, uint8, uint8_t
 - sbyte, int8, int8_t
 - short, int16, int16_t
@@ -119,27 +143,10 @@ The second field, Type, supports the following formats:
 - [T] (array)
 - {K:V} (map)
 
-If you add a '?' after the type, it becomes a nullable type.
+Add `?` after a type to make it nullable.
 
-Each data sheet follows this structure:
-1. **Row 1**: Inheritance declaration (optional)
-2. **Row 2**: JSON output filename (optional)
-3. **Row 3**: Field names
-4. **Row 4**: Data types
-5. **Row 5**: Scope definitions
-6. **Row 6+**: Actual data
-
-### Inheritance Support
-For tables that inherit from other tables:
-```
-Row 1: based=ParentTableName
-Row 2: json=output_filename.json
-Row 3: field1    field2    field3    ...
-Row 4: int       string    float     ...
-Row 5: server    server|client    client    ...
-```
-
-If no inheritance is needed, skip rows 1-2 and start directly with field definitions.
+### Sheet name merging
+Sheets with the same name across files merge into one table. For example `items_weapons.xlsx` and `items_armor.xlsx` both with sheet `Item` become a single `Item` structure.
 
 ## Supported Data Types
 
@@ -182,9 +189,8 @@ Scope names are configurable via `--scopes` (default: `server|client`). They are
 Unknown names and the legacy `common` value are rejected.
 ## Data Processing Pipeline
 
-### 1. File Discovery & Categorization
+### 1. File Discovery
 - Scans directory for `*.xlsx` files
-- Categorizes by filename prefix (const, enum, data)
 - Calculates CRC checksums for change detection
 
 ### 2. Incremental Processing
@@ -194,8 +200,8 @@ Unknown names and the legacy `common` value are rejected.
 
 ### 3. Data Loading & Merging
 - Loads Excel workbooks and sheets
+- Reads `@kind` annotations and routes each sheet to data, enum or const loading
 - **Merges sheets with identical names across multiple files**
-- Processes constants, enums, and data tables separately
 
 ### 4. Validation Pipeline
 - **Name Validation**: Ensures consistent naming conventions
@@ -214,10 +220,11 @@ Unknown names and the legacy `common` value are rejected.
 ## Inheritance & Polymorphism
 
 ### Defining Inheritance
-In your Excel sheet, specify inheritance in the first two rows:
+In your Excel sheet, declare inheritance with annotations:
 ```
-Row 1: based=BaseItem
-Row 2: json=items.json
+@kind: data
+@based: BaseItem
+@json: items
 ```
 
 ### Global Static Table Access
@@ -406,7 +413,7 @@ Each scope generates a `Crc.txt` file containing checksums of all JSON files for
 ### File Organization
 - Group related data logically (e.g., `items_weapons.xlsx`, `items_armor.xlsx`)
 - Use consistent naming conventions for sheets across files
-- Keep enum and constant definitions in separate files
+- Declare `@kind` on every sheet; enums need `@scope` and `@type`
 
 ### Schema Design
 - Define base classes for common properties

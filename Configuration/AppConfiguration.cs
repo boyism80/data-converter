@@ -17,10 +17,6 @@ namespace ExcelTableConverter.Configuration
 
         public List<string> EnumNamespace { get; set; } = new List<string> { "enum_value" };
 
-        public string ConstFilePrefix { get; set; } = "const";
-
-        public string EnumFilePrefix { get; set; } = "enum";
-
         public string JsonFilePath { get; set; } = "json";
 
         public string DiffFilePath { get; set; } = "diff";
@@ -104,8 +100,6 @@ namespace ExcelTableConverter.Configuration
                 { "namespace=|ns=", "namespace (dot separated, default: unnamed)", v => config.Namespace = v.Split('.').ToList() },
                 { "const-namespace=", "const namespace (dot separated, default: const_value)", v => config.ConstNamespace = v.Split('.').ToList() },
                 { "enum-namespace=", "enum namespace (dot separated, default: enum_value)", v => config.EnumNamespace = v.Split('.').ToList() },
-                { "const-prefix=", "const file prefix (default: const)", v => config.ConstFilePrefix = v },
-                { "enum-prefix=", "enum file prefix (default: enum)", v => config.EnumFilePrefix = v },
                 { "json-path=", "json file path (default: json)", v => config.JsonFilePath = v },
                 { "diff-path=", "diff file path (default: diff)", v => config.DiffFilePath = v },
                 { "parent-format=", "parent table format (default: {0}_attribute)", v => config.ParentTableFormat = v },

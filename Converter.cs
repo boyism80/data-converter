@@ -88,21 +88,14 @@ namespace ExcelTableConverter
             var succeeded = new Pipeline()
                 .Step(() =>
                 {
-                    var workbooks = new ExcelFileLoader(loaded, changes.ConstFiles, quiet: true).Run();
-                    var sheets = new SheetLoader(loaded, workbooks, quiet: true).Run();
-                    new SourceConstLoader(loaded, sheets).Run();
-                })
-                .Step(() =>
-                {
-                    var workbooks = new ExcelFileLoader(loaded, changes.EnumFiles, quiet: true).Run();
-                    var sheets = new SheetLoader(loaded, workbooks, quiet: true).Run();
-                    new SourceEnumLoader(loaded, sheets).Run();
-                })
-                .Step(() =>
-                {
-                    var workbooks = new ExcelFileLoader(loaded, changes.DataFiles).Run();
+                    var workbooks = new ExcelFileLoader(loaded, changes.UpdatedPaths).Run();
                     var sheets = new SheetLoader(loaded, workbooks).Run();
-                    new SourceDataLoader(loaded, sheets).Run();
+                    foreach (var sheet in sheets)
+                        sheet.Annotation = SheetAnnotation.Parse(sheet, loaded.Configuration);
+
+                    new SourceConstLoader(loaded, sheets.Where(x => x.Annotation.Kind == SheetKind.Const).ToList()).Run();
+                    new SourceEnumLoader(loaded, sheets.Where(x => x.Annotation.Kind == SheetKind.Enum).ToList()).Run();
+                    new SourceDataLoader(loaded, sheets.Where(x => x.Annotation.Kind == SheetKind.Data).ToList()).Run();
                     context = cached.Merge(loaded.Source);
 
                     // A dependent's cached cast result holds values read from other files, so it is cast again.

@@ -13,7 +13,7 @@ inline const char* enum_tostring(T k)
 }
 
 {{~ for e in enums ~}}
-enum class {{ e.name }}
+enum class {{ e.name }} : {{ e.type }}
 {
 {{~ for prop in e.props ~}}
     {{ prop.name }} = {{ prop.value }}{{ if !for.last }}, {{ end }}

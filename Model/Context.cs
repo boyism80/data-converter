@@ -10,7 +10,8 @@ namespace ExcelTableConverter.Model
     public class Context
     {
         // Bump CACHE_FORMAT when the layout of cache/*.dat changes; a different build version discards every cache.
-        private const string CACHE_FORMAT = "2";
+        private const string CACHE_FORMAT = "3";
+
         public static readonly string BUILD_VERSION = $"{Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion}/{CACHE_FORMAT}";
         public const string CACHE_DIRECTORY = "cache";
         public static readonly string SOURCE_CACHE_PATH = GetCacheFilePath("raw");

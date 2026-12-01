@@ -11,6 +11,7 @@ namespace ExcelTableConverter.Worker.Generator
     // Identifier is the name spelled for the output language; Name stays as written in the sheets.
     public record ClassModel(string Name, string Identifier, string Based, string BasedIdentifier, bool IsAbstract, List<object> Props);
     public record GroupModel(string Name, string Identifier, List<object> Props);
+    public record EnumModel(string Name, string Identifier, string Type, List<object> Props);
 
     // Renders <Language>/model.txt once per scope.
     // The base decides which tables, enums, consts, DSLs and containers go into a scope and in which order;
@@ -36,6 +37,7 @@ namespace ExcelTableConverter.Worker.Generator
         protected abstract ScriptObject Globals();
         protected abstract object Property(SchemaData column, int index);
         protected abstract List<object> EnumMembers(string name, List<KeyValuePair<string, EnumExpression>> members);
+        protected abstract string FormatEnumType(string type);
         protected abstract object Const(ConstData constData);
         protected abstract object DslParameter(DSLParameter parameter, int index);
         protected abstract object Container(string table, SchemaData pk, SchemaData gk);
@@ -44,11 +46,6 @@ namespace ExcelTableConverter.Worker.Generator
         {
             var dir = Path.Join(Context.Output, Language.Name);
             var globals = Globals();
-            var enums = Context.Completed.Enum
-                .Where(x => x.Value.Count > 0)
-                .OrderBy(x => x.Key)
-                .Select(x => new GroupModel(x.Key, Language.Identifier(x.Key), EnumMembers(x.Key, x.Value.OrderBy(x => x.Value).ToList())))
-                .ToList();
             var dsls = JsonConvert.DeserializeObject<Dictionary<string, List<DSLParameter>>>(Context.DSL.ToString())
                 .OrderBy(x => x.Key)
                 .Select(x => new GroupModel(x.Key, Language.Identifier(x.Key), x.Value.Select(DslParameter).ToList()))
@@ -60,7 +57,7 @@ namespace ExcelTableConverter.Worker.Generator
                 {
                     ["config"] = Config,
                     ["scope"] = scope,
-                    ["enums"] = enums,
+                    ["enums"] = Enums(scope),
                     ["dsls"] = dsls,
                     ["consts"] = Consts(scope),
                     ["classes"] = Classes(scope),
@@ -79,6 +76,19 @@ namespace ExcelTableConverter.Worker.Generator
             }
 
             Logger.Complete($"{Language.Name} 모델 코드 파일을 저장했습니다.");
+        }
+
+        private List<EnumModel> Enums(uint scope)
+        {
+            return Context.Completed.Enum
+                .Where(x => x.Value.Values.Count > 0 && AppConfiguration.ContainsScope(x.Value.Scope, scope))
+                .OrderBy(x => x.Key)
+                .Select(x => new EnumModel(
+                    x.Key,
+                    Language.Identifier(x.Key),
+                    FormatEnumType(x.Value.Type),
+                    EnumMembers(x.Key, x.Value.Values.OrderBy(x => x.Value).ToList())))
+                .ToList();
         }
 
         private List<ClassModel> Classes(uint scope)

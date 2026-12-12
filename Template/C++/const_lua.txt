@@ -2,6 +2,50 @@
 namespace lua {
 
 {{~
+func push_datetime_to_lua(value_path, indent)
+    indent_str = ''
+    for i in 0..indent
+        indent_str = indent_str + '    '
+    end
+    $result = indent_str + 'lua_newtable(lua);' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.year()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "year");' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.month()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "month");' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.day()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "day");' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.hours()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "hour");' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.minutes()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "minute");' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.seconds()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "second");'
+    ret $result
+end
+
+func push_timespan_to_lua(value_path, indent)
+    indent_str = ''
+    for i in 0..indent
+        indent_str = indent_str + '    '
+    end
+    $result = indent_str + 'lua_newtable(lua);' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.days()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "days");' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.hours()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "hours");' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.minutes()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "minutes");' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.seconds()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "seconds");' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.microseconds()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "microseconds");' + '\n'
+    $result = $result + indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '.total_microseconds()));' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "total_us");' + '\n'
+    $result = $result + indent_str + 'lua_pushstring(lua, ' + value_path + '.to_string().c_str());' + '\n'
+    $result = $result + indent_str + 'lua_setfield(lua, -2, "text");'
+    ret $result
+end
+
 func push_value_to_lua(value_path, type_info, indent)
     indent_str = ''
     for i in 0..indent
@@ -46,13 +90,29 @@ func push_value_to_lua(value_path, type_info, indent)
         else
             $result = indent_str + 'lua_pushinteger(lua, static_cast<lua_Integer>(' + value_path + '));'
         end
-    when 'date_time', 'time_span'
-        $result = indent_str + 'lua_pushstring(lua, ' + value_path + '.to_string().c_str());'
+    when 'date_time'
+        $result = push_datetime_to_lua(value_path, indent)
+    when 'time_span'
+        $result = push_timespan_to_lua(value_path, indent)
     when 'date_range'
         $result = indent_str + 'lua_newtable(lua);' + '\n'
-        $result = $result + indent_str + 'lua_pushstring(lua, ' + value_path + '.begin.to_string().c_str());' + '\n'
+        $result = $result + indent_str + 'if (' + value_path + '.begin.has_value())' + '\n'
+        $result = $result + indent_str + '{' + '\n'
+        $result = $result + push_datetime_to_lua(value_path + '.begin.value()', indent + 1) + '\n'
+        $result = $result + indent_str + '}' + '\n'
+        $result = $result + indent_str + 'else' + '\n'
+        $result = $result + indent_str + '{' + '\n'
+        $result = $result + indent_str + '    lua_pushnil(lua);' + '\n'
+        $result = $result + indent_str + '}' + '\n'
         $result = $result + indent_str + 'lua_setfield(lua, -2, "begin");' + '\n'
-        $result = $result + indent_str + 'lua_pushstring(lua, ' + value_path + '.end.to_string().c_str());' + '\n'
+        $result = $result + indent_str + 'if (' + value_path + '.end.has_value())' + '\n'
+        $result = $result + indent_str + '{' + '\n'
+        $result = $result + push_datetime_to_lua(value_path + '.end.value()', indent + 1) + '\n'
+        $result = $result + indent_str + '}' + '\n'
+        $result = $result + indent_str + 'else' + '\n'
+        $result = $result + indent_str + '{' + '\n'
+        $result = $result + indent_str + '    lua_pushnil(lua);' + '\n'
+        $result = $result + indent_str + '}' + '\n'
         $result = $result + indent_str + 'lua_setfield(lua, -2, "end");'
     when 'point'
         $result = indent_str + 'lua_newtable(lua);' + '\n'

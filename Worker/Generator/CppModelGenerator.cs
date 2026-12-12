@@ -48,7 +48,7 @@ namespace ExcelTableConverter.Worker.Generator
         {
             var luaConsts = Context.Completed.Const
                 .OrderBy(x => x.Key)
-                .Where(x => x.Value.Count > 0)
+                .Where(x => x.Value.Count > 0 && !string.Equals(x.Key, "string", StringComparison.OrdinalIgnoreCase))
                 .Select(x => new GroupModel(x.Key, Model.Language.Lua.Constant(x.Key), x.Value.Values.Select(c => new { Name = c.Name, LuaName = Model.Language.Lua.Constant(c.Name), Type = LuaType(Context.Type(c.Type), c.Value) } as object).ToList()))
                 .ToList();
 

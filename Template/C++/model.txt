@@ -113,6 +113,8 @@ DECLARE_AFTER_CONST
 
 } // end of namespace {{ ns.root }}
 
+#include <fb/model/text.inl.h>
+
 #ifdef END_PREPROCESSOR
 END_PREPROCESSOR
 #endif

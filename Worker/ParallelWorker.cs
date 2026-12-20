@@ -257,6 +257,14 @@ namespace ExcelTableConverter.Worker
         {
             switch (ColumnType.Parse(type).Naked)
             {
+                case "string":
+                    {
+                        if (cell.CellType == CellType.String)
+                            return string.IsNullOrEmpty(cell.StringCellValue) ? null : cell.StringCellValue;
+                        else
+                            return GetValue(cell);
+                    }
+
                 case "int":
                 case "long":
                     {
